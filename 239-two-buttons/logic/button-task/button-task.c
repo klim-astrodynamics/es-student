@@ -5,6 +5,7 @@
 #include "systime/systime.h"
 
 #define BUTTON_DEBOUNCE_US 20000
+#define BUTTON_LONG_PRESS_US 1000000
 
 typedef enum {
     BUTTON_RELEASED,
@@ -16,14 +17,22 @@ typedef enum {
 typedef struct {
     button_state_t state;
     uint64_t level_changed_us;
+    uint64_t pressed_since_us;
     uint32_t press_count;
-    button_task_callback_t on_press;
+    bool long_press_reported;
+    button_task_callback_t on_short_press;
+    button_task_callback_t on_long_press;
 } button_t;
 
 static button_t buttons[PLATFORM_BUTTON_COUNT];
 
-void button_task_init(platform_button_t button, button_task_callback_t on_press) {
-    buttons[button] = (button_t){ .state = BUTTON_RELEASED, .on_press = on_press };
+void button_task_init(platform_button_t button, button_task_callback_t on_short_press,
+                      button_task_callback_t on_long_press) {
+    buttons[button] = (button_t){
+        .state = BUTTON_RELEASED,
+        .on_short_press = on_short_press,
+        .on_long_press = on_long_press,
+    };
 }
 
 static void handle_button(platform_button_t id, uint64_t now_us) {
@@ -42,9 +51,11 @@ static void handle_button(platform_button_t id, uint64_t now_us) {
             button->state = BUTTON_RELEASED;
         } else if (now_us - button->level_changed_us >= BUTTON_DEBOUNCE_US) {
             button->state = BUTTON_PRESSED;
+            button->pressed_since_us = now_us;
+            button->long_press_reported = false;
             ++button->press_count;
-            if (button->on_press != NULL) {
-                button->on_press();
+            if (button->on_long_press == NULL && button->on_short_press != NULL) {
+                button->on_short_press();
             }
         }
         break;
@@ -52,6 +63,10 @@ static void handle_button(platform_button_t id, uint64_t now_us) {
         if (!pressed) {
             button->level_changed_us = now_us;
             button->state = BUTTON_CONFIRM_RELEASE;
+        } else if (button->on_long_press != NULL && !button->long_press_reported &&
+                   now_us - button->pressed_since_us >= BUTTON_LONG_PRESS_US) {
+            button->long_press_reported = true;
+            button->on_long_press();
         }
         break;
     case BUTTON_CONFIRM_RELEASE:
@@ -59,6 +74,10 @@ static void handle_button(platform_button_t id, uint64_t now_us) {
             button->state = BUTTON_PRESSED;
         } else if (now_us - button->level_changed_us >= BUTTON_DEBOUNCE_US) {
             button->state = BUTTON_RELEASED;
+            if (button->on_long_press != NULL && !button->long_press_reported &&
+                button->on_short_press != NULL) {
+                button->on_short_press();
+            }
         }
         break;
     }

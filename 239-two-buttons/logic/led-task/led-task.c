@@ -63,6 +63,10 @@ void led_task_next_state(void) {
     }
 }
 
+void led_task_blink(void) {
+    led_task_set_state(LED_STATE_BLINK);
+}
+
 led_state_t led_task_get_state(void) {
     return led_state;
 }
