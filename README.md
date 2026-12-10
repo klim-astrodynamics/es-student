@@ -11,3 +11,4 @@
 [![2.3.9 Изменение требований](https://github.com/klimastrodynamics/es-student/actions/workflows/check-2-3-9.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-2-3-9.yml)
 [![2.3.9д Долгое нажатие](https://github.com/klimastrodynamics/es-student/actions/workflows/check-2-3-9d.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-2-3-9d.yml)
 [![3.1.1 Измерение напряжения](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-1-1.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-1-1.yml)
+[![3.1.2 Измерение температуры](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-1-2.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-1-2.yml)
