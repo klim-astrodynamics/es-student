@@ -1,26 +1,17 @@
-#include "api.h"
+#include "api/api-commands.h"
 
 #include <stdio.h>
-#include <string.h>
 #include <ctype.h>
 #include <stdlib.h>
 #include <errno.h>
 
-#include "led-task.h"
-#include "button-task.h"
-#include "pi-task.h"
+#include "led-task/led-task.h"
+#include "button-task/button-task.h"
+#include "pi-task/pi-task.h"
 #include "firmware.h"
 #include "device/device.h"
 #include "profiling/profiling.h"
 #include "systime/systime.h"
-
-typedef void (*api_callback_t)(const command_t *command);
-
-typedef struct {
-    const char *name;
-    const char *help;
-    api_callback_t callback;
-} api_command_t;
 
 #define PI_DEFAULT_TERMS 1000000
 
@@ -45,11 +36,11 @@ static bool parse_u32(const char *text, uint32_t *value) {
     return true;
 }
 
-void cmd_uptime(const command_t *command) {
+static void cmd_uptime(const command_t *command) {
     printf("uptime: %llu ms\n", (unsigned long long)systime_ms());
 }
 
-void cmd_info(const command_t *command) {
+static void cmd_info(const command_t *command) {
     device_info_t info;
     device_get_info(&info);
 
@@ -164,7 +155,7 @@ static void cmd_profiling_reset(const command_t *command) {
     printf("profiling reset\n");
 }
 
-api_command_t api_commands[] = {
+const api_command_t api_commands[] = {
     { "info", "device passport", cmd_info },
     { "uptime", "time since reset", cmd_uptime },
     { "led_enable", "turn the LED on", cmd_led_enable },
@@ -178,26 +169,4 @@ api_command_t api_commands[] = {
     { "profiling_reset", "reset stopwatch statistics", cmd_profiling_reset },
 };
 
-const size_t api_command_count = sizeof(api_commands) / sizeof(api_commands[0]);
-
-void api_handle(const command_t *command) {
-    if (command->truncated == true) {
-        printf("error: command longer than 63 characters or 4 arguments\n");
-        return;
-    } else if (strcmp(command->name, "help") == 0) {
-        printf("%-16s %s\n", "help", "list of commands");
-        for (size_t i = 0; i < api_command_count; i++) {
-            printf("%-16s %s\n", api_commands[i].name, api_commands[i].help);
-        }
-        return;
-    } else {
-        for (size_t i = 0; i < api_command_count; i++) {
-            if (strcmp(command->name, api_commands[i].name) == 0) {
-                api_commands[i].callback(command);
-                return;
-            }
-        }
-    }
-    
-    printf("error: unknown command '%s', try help\n", command->name);
-}
+const uint32_t api_command_count = sizeof(api_commands) / sizeof(api_commands[0]);
