@@ -9,6 +9,7 @@
 #include "pico/stdlib.h"
 #include "led-task.h"
 #include "button-task.h"
+#include "pi-task.h"
 #include "log.h"
 #include "device.h"
 #include "profiling.h"
@@ -21,24 +22,7 @@ typedef struct {
     api_callback_t callback;
 } api_command_t;
 
-// прикидка: за член ряда 4 операции с double, 175 + 110 + 190 + 110 = 585 тактов;
-// 1 000 000 членов по 585 тактов при 125 МГц — около 4,7 с
-const uint32_t CALC_PI_TERMS = 1000000;
-volatile double pi_result;
-
-double calc_pi(uint32_t n) {
-    double sum = 0.0;
-    double sign = 1.0;
-
-    for (uint32_t k = 0; k < n; k++) {
-        // Прибавить очередной член ряда: ±1 / (2k + 1)
-        sum += sign / (2.0 * k + 1.0);
-        sign = -sign;
-    }
-
-    // Сумма ряда равна π/4
-    return 4.0 * sum;
-}
+#define PI_DEFAULT_TERMS 1000000
 
 // Число без знака из десятичной записи. false — в записи не только цифры
 // или число не помещается в uint32_t.
@@ -117,34 +101,35 @@ static void cmd_button(const command_t *command) {
            (unsigned)button_task_get_press_count());
 }
 
-void cmd_calc_pi(const command_t *command) {
-    uint64_t start_us = time_us_64();
-    
-    if (command->argc == 0) {
-        pi_result = calc_pi(CALC_PI_TERMS);
+static void cmd_pi_start(const command_t *command) {
+    uint32_t terms = PI_DEFAULT_TERMS;
+    if (command->argc > 1 || (command->argc == 1 && !parse_u32(command->argv[0], &terms))) {
+        printf("error: usage pi_start [<terms>]\n");
+        return;
     }
-    else if (command->argc == 1) {
-        uint32_t user_number_of_terms;
-        bool parse_result;
-        parse_result = parse_u32(command->argv[0], &user_number_of_terms);
-        if (parse_result == false) {
-            printf("error: usage calc_pi [terms]\n");
-            return;
-        }
-        if (user_number_of_terms == 0) {
-            printf("error: terms must be greater than 0\n");
-            return;
-        }
-        pi_result = calc_pi(user_number_of_terms);
-    } else {
-        printf("error: usage calc_pi [terms]\n");
+    if (terms == 0) {
+        printf("error: terms must be greater than 0\n");
+        return;
+    }
+    if (!pi_task_start(terms)) {
+        printf("error: pi is busy\n");
         return;
     }
 
-    uint64_t spent_us = time_us_64() - start_us;
+    printf("pi: started, %u terms\n", (unsigned)terms);
+}
 
-    printf("pi: %.9f\n", pi_result);
-    printf("time: %llu ms\n", (unsigned long long)(spent_us / 1000));
+static void cmd_pi(const command_t *command) {
+    double result;
+    uint64_t elapsed_us;
+
+    if (pi_task_get_result(&result, &elapsed_us)) {
+        printf("pi: %.9f in %llu ms\n", result, (unsigned long long)(elapsed_us / 1000));
+    } else if (pi_task_get_state() == PI_STATE_RUNNING) {
+        printf("pi: running\n");
+    } else {
+        printf("pi: not started\n");
+    }
 }
 
 void cmd_main_time_exec(const command_t *command) {
@@ -164,7 +149,8 @@ api_command_t api_commands[] = {
     { "led_blink", "blink the LED", cmd_led_blink },
     { "led_period", "set blink period: led_period <period_ms>", cmd_led_period },
     { "button", "button state and press count", cmd_button },
-    { "calc_pi", "calculate pi: calc_pi [terms]", cmd_calc_pi },
+    { "pi_start", "start pi calculation: pi_start [<terms>]", cmd_pi_start },
+    { "pi", "pi calculation status or result", cmd_pi },
     { "main_time_exec", "superloop iteration: average and maximum", cmd_main_time_exec },
     { "main_time_reset", "reset maximum iteration", cmd_main_time_reset },
 };
