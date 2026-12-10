@@ -6,12 +6,13 @@
 #include <stdlib.h>
 #include <errno.h>
 
-#include "pico/stdlib.h"
 #include "led-task.h"
 #include "button-task.h"
 #include "pi-task.h"
-#include "device.h"
-#include "profiling.h"
+#include "firmware.h"
+#include "device/device.h"
+#include "profiling/profiling.h"
+#include "systime/systime.h"
 
 typedef void (*api_callback_t)(const command_t *command);
 
@@ -45,17 +46,17 @@ static bool parse_u32(const char *text, uint32_t *value) {
 }
 
 void cmd_uptime(const command_t *command) {
-    printf("uptime: %llu ms\n", (unsigned long long)(time_us_64() / 1000));
+    printf("uptime: %llu ms\n", (unsigned long long)systime_ms());
 }
 
 void cmd_info(const command_t *command) {
     device_info_t info;
     device_get_info(&info);
 
-    printf("name: %s\n", DEVICE_NAME);
+    printf("name: %s\n", FIRMWARE_NAME);
     printf("version: %s\n", FIRMWARE_VERSION);
-    printf("project: %s\n", DEVICE_PROJECT);
-    printf("repo: %s\n", DEVICE_REPO);
+    printf("project: %s\n", FIRMWARE_PROJECT);
+    printf("repo: %s\n", FIRMWARE_REPO);
     printf("board: %s\n", info.board);
     printf("serial: %s\n", info.serial);
     printf("chip: manufacturer 0x%03x, part 0x%04x, revision %u\n",
@@ -143,6 +144,7 @@ static void cmd_pi(const command_t *command) {
 }
 
 static void cmd_profiling(const command_t *command) {
+#if PROFILING_ENABLED
     for (uint32_t id = 0; id < PROFILING_MAX_STOPWATCHES; ++id) {
         profiling_result_t result;
         if (profiling_get(id, &result)) {
@@ -150,10 +152,15 @@ static void cmd_profiling(const command_t *command) {
                    result.name, (unsigned)result.count, result.mean_us, (unsigned)result.max_us);
         }
     }
+#else
+    printf("profiling is disabled in this build\n");
+#endif
 }
 
 static void cmd_profiling_reset(const command_t *command) {
+#if PROFILING_ENABLED
     profiling_reset();
+#endif
     printf("profiling reset\n");
 }
 
@@ -171,7 +178,7 @@ api_command_t api_commands[] = {
     { "profiling_reset", "reset stopwatch statistics", cmd_profiling_reset },
 };
 
-const uint api_command_count = sizeof(api_commands) / sizeof(api_commands[0]);
+const size_t api_command_count = sizeof(api_commands) / sizeof(api_commands[0]);
 
 void api_handle(const command_t *command) {
     if (command->truncated == true) {
@@ -179,12 +186,12 @@ void api_handle(const command_t *command) {
         return;
     } else if (strcmp(command->name, "help") == 0) {
         printf("%-16s %s\n", "help", "list of commands");
-        for (uint32_t i = 0; i < api_command_count; i++) {
+        for (size_t i = 0; i < api_command_count; i++) {
             printf("%-16s %s\n", api_commands[i].name, api_commands[i].help);
         }
         return;
     } else {
-        for (uint32_t i = 0; i < api_command_count; i++) {
+        for (size_t i = 0; i < api_command_count; i++) {
             if (strcmp(command->name, api_commands[i].name) == 0) {
                 api_commands[i].callback(command);
                 return;

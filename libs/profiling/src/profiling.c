@@ -1,4 +1,6 @@
-#include "profiling.h"
+#include "profiling/profiling.h"
+
+#if PROFILING_ENABLED
 
 #include <stddef.h>
 #include "pico/time.h"
@@ -61,3 +63,4 @@ void profiling_reset(void) {
         stopwatches[id] = (profiling_stopwatch_t){ .name = stopwatches[id].name };
     }
 }
+#endif

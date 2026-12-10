@@ -1,6 +1,6 @@
 #include "pi-task.h"
 
-#include "pico/stdlib.h"
+#include "systime/systime.h"
 
 // 585 тактов на член при 125 МГц дают около 4,7 мкс.
 // 80 членов занимают около 375 мкс, оставляя запас до 500 мкс.
@@ -24,7 +24,7 @@ bool pi_task_start(uint32_t terms) {
     pi_terms = terms;
     pi_sum = 0.0;
     pi_sign = (terms & 1u) ? 1.0 : -1.0;
-    pi_started_us = time_us_64();
+    pi_started_us = systime_us();
     pi_state = PI_STATE_RUNNING;
     return true;
 }
@@ -48,7 +48,7 @@ void pi_task_handle(void) {
 
     if (pi_k == pi_terms) {
         pi_result = 4.0 * pi_sum;
-        pi_finished_us = time_us_64();
+        pi_finished_us = systime_us();
         pi_state = PI_STATE_DONE;
     }
 }

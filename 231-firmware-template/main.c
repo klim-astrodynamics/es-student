@@ -4,11 +4,11 @@
 #include "led-task.h"
 #include "button-task.h"
 #include "pi-task.h"
-#include "profiling.h"
-#include "stdio-text-protocol.h"
+#include "profiling/profiling.h"
+#include "stdio-text-protocol/stdio-text-protocol.h"
 #include "api.h"
-#include "device.h"
-#include "log.h"
+#include "firmware.h"
+#include "logging/log.h"
 
 typedef enum {
     STOPWATCH_LOOP,
@@ -20,15 +20,17 @@ typedef enum {
 
 int main(void) {
     stdio_init_all();
-    LOG_INF("%s %s\n", DEVICE_NAME, FIRMWARE_VERSION);
+    LOG_INF("%s %s\n", FIRMWARE_NAME, FIRMWARE_VERSION);
     led_task_init();
     button_task_init();
     stdio_text_protocol_init();
+#if PROFILING_ENABLED
     profiling_stopwatch_init(STOPWATCH_LOOP, "loop");
     profiling_stopwatch_init(STOPWATCH_COMMAND, "command");
     profiling_stopwatch_init(STOPWATCH_LED, "led");
     profiling_stopwatch_init(STOPWATCH_BUTTON, "button");
     profiling_stopwatch_init(STOPWATCH_PI, "pi");
+#endif
 
     while (1) {
         profiling_start(STOPWATCH_LOOP);
