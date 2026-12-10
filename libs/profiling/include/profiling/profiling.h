@@ -7,7 +7,9 @@
 #define PROFILING_ENABLED 1
 #endif
 
+#ifndef PROFILING_MAX_STOPWATCHES
 #define PROFILING_MAX_STOPWATCHES 5
+#endif
 
 typedef struct {
     const char *name;

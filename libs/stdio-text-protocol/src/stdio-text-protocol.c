@@ -7,6 +7,7 @@
 static char line_buffer[STDIO_TEXT_PROTOCOL_LINE_SIZE];
 static command_t command;
 static bool name_is_filled;
+static bool echo_line_open;
 static uint line_length;
 static uint argument_number;
 
@@ -14,9 +15,17 @@ void stdio_text_protocol_init(void) {
     line_length = 0;
     argument_number = 0;
     name_is_filled = false;
+    echo_line_open = false;
     command.argc = 0;
     command.truncated = false;
     line_buffer[0] = '\0';
+}
+
+void stdio_text_protocol_end_echo_line(void) {
+    if (echo_line_open) {
+        putchar('\n');
+        echo_line_open = false;
+    }
 }
 
 const command_t *stdio_text_protocol_handle(void) {
@@ -31,9 +40,10 @@ const command_t *stdio_text_protocol_handle(void) {
     }
     // конец строки (передан \r, \n или \r\n)
     if (symbol == '\r' || symbol == '\n') {
+        putchar('\n');
+        echo_line_open = false;
         // пустую строку - пропускаем
         if (line_length == 0) {
-            putchar('\n');
             return NULL;
         }
         /* Обработка строки */
@@ -66,7 +76,6 @@ const command_t *stdio_text_protocol_handle(void) {
             name_is_filled = false;
             command.argc = argument_number;
             argument_number = 0;
-            putchar('\n');
             return NULL;
         }
 
@@ -74,7 +83,6 @@ const command_t *stdio_text_protocol_handle(void) {
         name_is_filled = false;
         command.argc = argument_number;
         argument_number = 0;
-        putchar('\n');
         return &command;
     }
     // Получен Backspace: убираем последнй символ и стираем его на экране
@@ -84,6 +92,7 @@ const command_t *stdio_text_protocol_handle(void) {
             line_buffer[line_length - 1] = '\0';
             --line_length;
             printf("%s", "\b \b");
+            echo_line_open = true;
             return NULL;
         } else {
             return NULL;
@@ -96,6 +105,7 @@ const command_t *stdio_text_protocol_handle(void) {
             line_buffer[line_length] = (char)symbol;
             ++line_length;
             putchar(symbol);
+            echo_line_open = true;
         }
         // ошибка в api: введен неправильный символ
         return NULL;
