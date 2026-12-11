@@ -1,6 +1,7 @@
 #include <stddef.h>
 
 #include "platform/platform.h"
+#include "block-task/block-task.h"
 #include "led-task/led-task.h"
 #include "button-task/button-task.h"
 #include "pi-task/pi-task.h"
@@ -18,6 +19,7 @@ typedef enum {
     STOPWATCH_BUTTON,
     STOPWATCH_PI,
     STOPWATCH_TELEMETRY,
+    STOPWATCH_BLOCK,
 } stopwatch_id_t;
 
 int main(void) {
@@ -34,6 +36,7 @@ int main(void) {
     profiling_stopwatch_init(STOPWATCH_BUTTON, "button");
     profiling_stopwatch_init(STOPWATCH_PI, "pi");
     profiling_stopwatch_init(STOPWATCH_TELEMETRY, "telemetry");
+    profiling_stopwatch_init(STOPWATCH_BLOCK, "block");
 #endif
 
     while (1) {
@@ -57,6 +60,10 @@ int main(void) {
             api_handle(command);
         }
         profiling_stop(STOPWATCH_COMMAND);
+
+        profiling_start(STOPWATCH_BLOCK);
+        block_task_handle();
+        profiling_stop(STOPWATCH_BLOCK);
 
         profiling_start(STOPWATCH_TELEMETRY);
         telemetry_task_handle();

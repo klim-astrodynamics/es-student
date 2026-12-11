@@ -31,3 +31,12 @@ bool platform_capture_start(uint32_t count, uint32_t period_us);
 bool platform_capture_done(void);
 // Вызывать после завершения захвата. Отсчёты действительны до следующего запуска.
 void platform_capture_get(platform_capture_t *capture);
+
+#define PLATFORM_SAMPLE_RATE_HZ 44100
+#define PLATFORM_BLOCK_MAX 8192
+
+bool platform_block_start(uint32_t count);
+bool platform_block_done(void);
+// Результат доступен после завершения и до следующего запуска блока.
+const uint16_t *platform_block_samples(void);
+uint32_t platform_block_time_us(void);

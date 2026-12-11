@@ -8,6 +8,7 @@
 #include <errno.h>
 
 #include "led-task/led-task.h"
+#include "block-task/block-task.h"
 #include "button-task/button-task.h"
 #include "pi-task/pi-task.h"
 #include "firmware.h"
@@ -240,6 +241,44 @@ static void cmd_cap_dump(const command_t *command) {
     }
 }
 
+static void print_dma_cap(const uint16_t *samples, uint32_t count, uint32_t time_us) {
+    uint16_t min = samples[0];
+    uint16_t max = samples[0];
+    uint32_t sum = samples[0];
+    for (uint32_t i = 1; i < count; ++i) {
+        uint16_t sample = samples[i];
+        if (sample < min) {
+            min = sample;
+        }
+        if (sample > max) {
+            max = sample;
+        }
+        sum += sample;
+    }
+
+    uint64_t expected_us = (uint64_t)count * 1000000 / PLATFORM_SAMPLE_RATE_HZ;
+    double mean = (double)sum / count;
+    stdio_text_protocol_end_echo_line();
+    printf("dma_cap: %u samples in %u us, expected %llu us, min %u max %u mean %.1f\n",
+           (unsigned)count, (unsigned)time_us, (unsigned long long)expected_us,
+           (unsigned)min, (unsigned)max, mean);
+}
+
+static void cmd_dma_cap(const command_t *command) {
+    uint32_t count;
+    if (command->argc != 1 || !parse_u32(command->argv[0], &count)) {
+        printf("error: usage dma_cap <N>\n");
+        return;
+    }
+    if (count == 0 || count > PLATFORM_BLOCK_MAX) {
+        printf("error: N must be 1..%u\n", (unsigned)PLATFORM_BLOCK_MAX);
+        return;
+    }
+    if (telemetry_task_get_state() == TELEMETRY_STATE_RUN || !block_task_start(count, print_dma_cap)) {
+        printf("error: adc busy\n");
+    }
+}
+
 void api_print_telemetry(const telemetry_record_t *record) {
     stdio_text_protocol_end_echo_line();
     printf("tm: %llu %.3f %.1f\n", (unsigned long long)record->time_us,
@@ -286,6 +325,7 @@ const api_command_t api_commands[] = {
     { "get_temp", "chip temperature, degrees Celsius", cmd_get_temp },
     { "cap_start", "capture ADC: cap_start <N> <period_us>", cmd_cap_start },
     { "cap_dump", "show capture timing and ADC samples", cmd_cap_dump },
+    { "dma_cap", "capture ADC block using DMA: dma_cap <N>", cmd_dma_cap },
     { "tm_start", "start telemetry: tm_start [<period_ms>]", cmd_tm_start },
     { "tm_stop", "stop telemetry", cmd_tm_stop },
     { "uptime", "time since reset", cmd_uptime },
