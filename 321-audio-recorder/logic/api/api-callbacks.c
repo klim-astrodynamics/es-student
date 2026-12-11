@@ -181,11 +181,63 @@ static void cmd_profiling_reset(const command_t *command) {
 }
 
 static void cmd_get_voltage(const command_t *command) {
+    if (platform_adc_busy()) {
+        printf("error: adc busy\n");
+        return;
+    }
     printf("voltage: %.3f V\n", (double)platform_voltage_read());
 }
 
 static void cmd_get_temp(const command_t *command) {
+    if (platform_adc_busy()) {
+        printf("error: adc busy\n");
+        return;
+    }
     printf("temp: %.1f C\n", (double)platform_temp_read());
+}
+
+static void cmd_cap_start(const command_t *command) {
+    uint32_t count;
+    uint32_t period_us;
+    if (command->argc != 2 || !parse_u32(command->argv[0], &count) ||
+        !parse_u32(command->argv[1], &period_us)) {
+        printf("error: usage cap_start <N> <period_us>\n");
+        return;
+    }
+    if (count == 0 || count > PLATFORM_CAPTURE_MAX || period_us < PLATFORM_CAPTURE_MIN_PERIOD_US) {
+        printf("error: N must be 1..%u, period_us at least %u\n",
+               (unsigned)PLATFORM_CAPTURE_MAX, (unsigned)PLATFORM_CAPTURE_MIN_PERIOD_US);
+        return;
+    }
+    if (telemetry_task_get_state() == TELEMETRY_STATE_RUN || !platform_capture_start(count, period_us)) {
+        printf("error: adc busy\n");
+        return;
+    }
+    printf("capture: started, %u samples, period %u us\n", (unsigned)count, (unsigned)period_us);
+}
+
+static void cmd_cap_dump(const command_t *command) {
+    if (!platform_capture_done()) {
+        printf("error: no capture\n");
+        return;
+    }
+
+    platform_capture_t capture;
+    platform_capture_get(&capture);
+    printf("capture: %u samples, period %u us, interval %u..%u us, handler %.1f %%\n",
+           (unsigned)capture.count, (unsigned)capture.period_us,
+           (unsigned)capture.min_interval_us, (unsigned)capture.max_interval_us,
+           (double)capture.handler_percent);
+
+    for (uint32_t i = 0; i < capture.count; ++i) {
+        if (i % 16 == 0) {
+            printf("cap:");
+        }
+        printf(" %u", (unsigned)capture.samples[i]);
+        if (i % 16 == 15 || i + 1 == capture.count) {
+            putchar('\n');
+        }
+    }
 }
 
 void api_print_telemetry(const telemetry_record_t *record) {
@@ -198,6 +250,10 @@ static void cmd_tm_start(const command_t *command) {
     uint32_t period_ms = TELEMETRY_DEFAULT_PERIOD_MS;
     if (command->argc > 1 || (command->argc == 1 && !parse_u32(command->argv[0], &period_ms))) {
         printf("error: usage tm_start [<period_ms>]\n");
+        return;
+    }
+    if (platform_adc_busy()) {
+        printf("error: adc busy\n");
         return;
     }
     if (!telemetry_task_start(period_ms)) {
@@ -228,6 +284,8 @@ const api_command_t api_commands[] = {
     { "charge_on", "drive GP22 high", cmd_charge_on },
     { "charge_off", "drive GP22 low", cmd_charge_off },
     { "get_temp", "chip temperature, degrees Celsius", cmd_get_temp },
+    { "cap_start", "capture ADC: cap_start <N> <period_us>", cmd_cap_start },
+    { "cap_dump", "show capture timing and ADC samples", cmd_cap_dump },
     { "tm_start", "start telemetry: tm_start [<period_ms>]", cmd_tm_start },
     { "tm_stop", "stop telemetry", cmd_tm_stop },
     { "uptime", "time since reset", cmd_uptime },
