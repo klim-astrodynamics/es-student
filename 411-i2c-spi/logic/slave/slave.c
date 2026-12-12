@@ -34,7 +34,11 @@ static void handle_spi_byte(uint8_t byte) {
     case SPI_COMMAND:
         spi_register = byte & 0x7F;
         spi_reading = (byte & 0x80) != 0;
-        platform_spi_slave_reply(spi_reading ? read_register(spi_register) : 0x00);
+        if (spi_reading) {
+            platform_spi_slave_reply(read_register(spi_register));
+        } else {
+            platform_spi_slave_reply(0x00);
+        }
         spi_phase = SPI_DATA;
         break;
     case SPI_DATA:
