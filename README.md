@@ -22,5 +22,6 @@
 [![3.2.5 Запись испытательного сигнала](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-2-5.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-2-5.yml)
 [![3.2.6 Сторожевой таймер](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-2-6.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-2-6.yml)
 [![3.2.7 Запись звука](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-2-7.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-2-7.yml)
+[![3.2.7д Запись в 8 бит](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-2-7d.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-3-2-7d.yml)
 
 Для рекордера я бы выбрал таймаут сторожевого таймера 8 мс. Он больше измеренной в курсе худшей итерации суперцикла около 1,5 мс и меньше 11,6 мс заполнения буфера потока. В опыте `check-3-2-6.py` используется таймаут 2000 мс, чтобы перезапуск было удобно наблюдать.
