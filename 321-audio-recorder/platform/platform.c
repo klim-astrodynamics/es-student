@@ -4,6 +4,8 @@
 #include "hardware/adc.h"
 #include "hardware/dma.h"
 #include "hardware/irq.h"
+#include "hardware/clocks.h"
+#include "hardware/pwm.h"
 
 #define LED_PIN PICO_DEFAULT_LED_PIN
 #define BUTTON_PIN 15
@@ -14,6 +16,8 @@
 #define ADC_VREF_V 3.3f
 #define ADC_LEVELS 4096
 #define ADC_CLOCK_HZ 48000000.0f
+#define TONE_PIN 20
+#define TONE_COUNT_HZ 1000000
 
 static repeating_timer_t blink_timer;
 static bool blink_running;
@@ -48,6 +52,7 @@ static volatile bool stream_ready[2];
 static volatile uint32_t stream_overruns;
 static uint32_t stream_samples;
 static uint32_t stream_next;
+static uint tone_slice;
 
 static bool on_blink(repeating_timer_t *timer) {
     blink_on = !blink_on;
@@ -107,6 +112,13 @@ void platform_init(void) {
     adc_init();
     adc_gpio_init(ADC_PIN);
     adc_set_temp_sensor_enabled(true);
+
+    gpio_set_function(TONE_PIN, GPIO_FUNC_PWM);
+    tone_slice = pwm_gpio_to_slice_num(TONE_PIN);
+    pwm_set_clkdiv(tone_slice, (float)clock_get_hz(clk_sys) / TONE_COUNT_HZ);
+    pwm_set_wrap(tone_slice, 999);
+    pwm_set_gpio_level(TONE_PIN, 0);
+    pwm_set_enabled(tone_slice, true);
 
     block_channel = dma_claim_unused_channel(true);
     irq_set_exclusive_handler(DMA_IRQ_1, on_block_done);
@@ -353,4 +365,19 @@ uint32_t platform_stream_overruns(void) {
 
 void platform_write(const void *data, uint32_t bytes) {
     stdio_put_string((const char *)data, (int)bytes, false, false);
+}
+
+bool platform_tone_set(uint32_t freq_hz) {
+    if (freq_hz == 0) {
+        pwm_set_gpio_level(TONE_PIN, 0);
+        return true;
+    }
+    if (freq_hz < 20 || freq_hz > 20000) {
+        return false;
+    }
+
+    uint32_t period_us = TONE_COUNT_HZ / freq_hz;
+    pwm_set_wrap(tone_slice, period_us - 1);
+    pwm_set_gpio_level(TONE_PIN, period_us / 2);
+    return true;
 }

@@ -352,11 +352,29 @@ static void cmd_charge_off(const command_t *command) {
     printf("charge: off\n");
 }
 
+static void cmd_generate_tone(const command_t *command) {
+    uint32_t freq_hz;
+    if (command->argc != 1 || !parse_u32(command->argv[0], &freq_hz)) {
+        printf("error: usage generate_tone <Hz>\n");
+        return;
+    }
+    if (!platform_tone_set(freq_hz)) {
+        printf("error: Hz must be 0 or 20..20000\n");
+        return;
+    }
+    if (freq_hz == 0) {
+        printf("tone: off\n");
+    } else {
+        printf("tone: %u Hz\n", (unsigned)freq_hz);
+    }
+}
+
 const api_command_t api_commands[] = {
     { "info", "device passport", cmd_info },
     { "get_voltage", "voltage on GP26, ADC input 0", cmd_get_voltage },
     { "charge_on", "drive GP22 high", cmd_charge_on },
     { "charge_off", "drive GP22 low", cmd_charge_off },
+    { "generate_tone", "PWM tone on GP20: generate_tone <Hz>", cmd_generate_tone },
     { "get_temp", "chip temperature, degrees Celsius", cmd_get_temp },
     { "cap_start", "capture ADC: cap_start <N> <period_us>", cmd_cap_start },
     { "cap_dump", "show capture timing and ADC samples", cmd_cap_dump },
