@@ -52,6 +52,7 @@ void platform_write(const void *data, uint32_t bytes);
 
 // 0 гасит выход GP20, остальные частоты допустимы от 20 до 20000 Гц.
 bool platform_tone_set(uint32_t freq_hz);
+float platform_adc_volts(float code);
 
 bool platform_watchdog_enable(uint32_t timeout_ms);
 void platform_watchdog_feed(void);

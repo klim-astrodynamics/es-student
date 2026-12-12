@@ -182,6 +182,10 @@ void platform_charge_set(bool on) {
 }
 
 static float adc_code_to_voltage(uint16_t code) {
+    return platform_adc_volts(code);
+}
+
+float platform_adc_volts(float code) {
     return code * ADC_VREF_V / ADC_LEVELS;
 }
 

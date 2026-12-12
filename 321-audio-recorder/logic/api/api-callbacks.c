@@ -6,6 +6,7 @@
 #include <ctype.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <math.h>
 
 #include "led-task/led-task.h"
 #include "block-task/block-task.h"
@@ -20,6 +21,7 @@
 #define PI_DEFAULT_TERMS 1000000
 #define TELEMETRY_DEFAULT_PERIOD_MS 100
 #define STREAM_BLINK_PERIOD_MS 250
+#define MIC_DEFAULT_WINDOW_MS 100
 
 // Число без знака из десятичной записи. false — в записи не только цифры
 // или число не помещается в uint32_t.
@@ -265,6 +267,75 @@ static void print_dma_cap(const uint16_t *samples, uint32_t count, uint32_t time
            (unsigned)min, (unsigned)max, mean);
 }
 
+static void block_stats(const uint16_t *samples, uint32_t count,
+                        float *mean, float *rms, float *peak) {
+    uint32_t sum = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        sum += samples[i];
+    }
+    int32_t center = (int32_t)(sum / count);
+
+    uint64_t squares = 0;
+    uint32_t largest = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        int32_t deviation = (int32_t)samples[i] - center;
+        uint32_t size = deviation < 0 ? -deviation : deviation;
+        squares += (uint64_t)(deviation * deviation);
+        if (size > largest) {
+            largest = size;
+        }
+    }
+    *mean = (float)sum / count;
+    *rms = sqrtf((float)squares / count);
+    *peak = (float)largest;
+}
+
+static bool start_block(uint32_t count, block_task_callback_t on_block) {
+    if (telemetry_task_get_state() == TELEMETRY_STATE_RUN ||
+        !block_task_start(count, on_block)) {
+        printf("error: adc busy\n");
+        return false;
+    }
+    return true;
+}
+
+static void print_mic_bias(const uint16_t *samples, uint32_t count, uint32_t time_us) {
+    float mean, rms, peak;
+    block_stats(samples, count, &mean, &rms, &peak);
+    stdio_text_protocol_end_echo_line();
+    printf("mic: bias %.3f V\n", (double)platform_adc_volts(mean));
+}
+
+static void print_mic_level(const uint16_t *samples, uint32_t count, uint32_t time_us) {
+    float mean, rms, peak;
+    block_stats(samples, count, &mean, &rms, &peak);
+    uint32_t window_ms = (count * 1000 + PLATFORM_SAMPLE_RATE_HZ / 2) /
+                         PLATFORM_SAMPLE_RATE_HZ;
+    stdio_text_protocol_end_echo_line();
+    printf("mic: level %.1f mV rms, peak %.1f mV, %u ms\n",
+           (double)(platform_adc_volts(rms) * 1000),
+           (double)(platform_adc_volts(peak) * 1000), (unsigned)window_ms);
+}
+
+static void cmd_mic_bias(const command_t *command) {
+    start_block(PLATFORM_SAMPLE_RATE_HZ / 10, print_mic_bias);
+}
+
+static void cmd_mic_level(const command_t *command) {
+    uint32_t window_ms = MIC_DEFAULT_WINDOW_MS;
+    if (command->argc > 1 ||
+        (command->argc == 1 && !parse_u32(command->argv[0], &window_ms))) {
+        printf("error: usage mic_level [<ms>]\n");
+        return;
+    }
+    uint64_t count = (uint64_t)window_ms * PLATFORM_SAMPLE_RATE_HZ / 1000;
+    if (count == 0 || count > PLATFORM_BLOCK_MAX) {
+        printf("error: ms must be 1..185\n");
+        return;
+    }
+    start_block((uint32_t)count, print_mic_level);
+}
+
 static void cmd_dma_cap(const command_t *command) {
     uint32_t count;
     if (command->argc != 1 || !parse_u32(command->argv[0], &count)) {
@@ -275,9 +346,7 @@ static void cmd_dma_cap(const command_t *command) {
         printf("error: N must be 1..%u\n", (unsigned)PLATFORM_BLOCK_MAX);
         return;
     }
-    if (telemetry_task_get_state() == TELEMETRY_STATE_RUN || !block_task_start(count, print_dma_cap)) {
-        printf("error: adc busy\n");
-    }
+    start_block(count, print_dma_cap);
 }
 
 void api_send_frame(const stream_header_t *header, const uint8_t *data, uint32_t bytes) {
@@ -408,6 +477,8 @@ const api_command_t api_commands[] = {
     { "cap_start", "capture ADC: cap_start <N> <period_us>", cmd_cap_start },
     { "cap_dump", "show capture timing and ADC samples", cmd_cap_dump },
     { "dma_cap", "capture ADC block using DMA: dma_cap <N>", cmd_dma_cap },
+    { "mic_bias", "measure microphone DC bias", cmd_mic_bias },
+    { "mic_level", "measure microphone level: mic_level [<ms>]", cmd_mic_level },
     { "stream_start", "start ADC stream: stream_start [8|16]", cmd_stream_start },
     { "stream_stop", "stop ADC stream and show totals", cmd_stream_stop },
     { "tm_start", "start telemetry: tm_start [<period_ms>]", cmd_tm_start },
