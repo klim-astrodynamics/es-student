@@ -11,6 +11,7 @@
 #include "pi-task/pi-task.h"
 #include "edge-task/edge-task.h"
 #include "uart-task/uart-task.h"
+#include "block-task/block-task.h"
 #include "firmware.h"
 #include "device/device.h"
 #include "profiling/profiling.h"
@@ -20,10 +21,19 @@
 #define ECHO_MAX_LENGTH 32
 #define UART_NOMINAL_BAUD 115200
 #define BLOCK_SIZE 64
+#define SCOPE_SAMPLES PLATFORM_BLOCK_MAX
+#define SCOPE_BAUD_MIN 9600
+#define SCOPE_TEXT_MAX 4
 
 static const char text_line[] = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
 static uint8_t block_data[BLOCK_SIZE];
 static bool block_irq_mode;
+static uint8_t scope_rx_data[UART_TASK_MAX];
+static size_t scope_rx_size;
+static uint32_t scope_rx_errors;
+static uint32_t scope_baud;
+static bool scope_active;
+static bool scope_cancelled;
 
 // Число без знака из десятичной записи. false — в записи не только цифры
 // или число не помещается в uint32_t.
@@ -374,6 +384,76 @@ static void cmd_block(const command_t *command) {
     block_irq_mode = use_irq;
 }
 
+static void print_scope_rx(const uint8_t *data, size_t size, uint32_t errors) {
+    scope_rx_size = size < sizeof(scope_rx_data) ? size : sizeof(scope_rx_data);
+    memcpy(scope_rx_data, data, scope_rx_size);
+    scope_rx_errors = errors;
+}
+
+static void print_scope(const uint16_t *samples, uint32_t count, uint32_t time_us) {
+    (void)time_us;
+    platform_uart_baud_set(PLATFORM_UART0, UART_NOMINAL_BAUD);
+    platform_uart_baud_set(PLATFORM_UART1, UART_NOMINAL_BAUD);
+    scope_active = false;
+    if (scope_cancelled) {
+        return;
+    }
+
+    printf("scope: %u samples, %u Hz, %u baud, uart1 ",
+           (unsigned)count, (unsigned)PLATFORM_SAMPLE_RATE_HZ,
+           (unsigned)scope_baud);
+    print_bytes(scope_rx_data, scope_rx_size);
+    putchar(' ');
+    print_errors(scope_rx_errors);
+
+    for (uint32_t i = 0; i < count; ++i) {
+        printf("%u", (unsigned)samples[i]);
+        putchar(i % 16 == 15 || i + 1 == count ? '\n' : ' ');
+    }
+    printf("scope: end\n");
+}
+
+static void cmd_scope(const command_t *command) {
+    uint32_t baud;
+    if (command->argc != 2 || !parse_u32(command->argv[0], &baud) ||
+        baud < SCOPE_BAUD_MIN || baud > UART_NOMINAL_BAUD ||
+        strlen(command->argv[1]) == 0 ||
+        strlen(command->argv[1]) > SCOPE_TEXT_MAX) {
+        printf("error: usage scope <baud> <text>\n");
+        return;
+    }
+    if (scope_active) {
+        printf("error: adc busy\n");
+        return;
+    }
+    if (uart_task_busy()) {
+        printf("error: uart is busy\n");
+        return;
+    }
+
+    platform_uart_loop_set(false);
+    platform_uart_baud_set(PLATFORM_UART0, baud);
+    platform_uart_baud_set(PLATFORM_UART1, baud);
+    if (!block_task_start(SCOPE_SAMPLES, print_scope)) {
+        platform_uart_baud_set(PLATFORM_UART0, UART_NOMINAL_BAUD);
+        platform_uart_baud_set(PLATFORM_UART1, UART_NOMINAL_BAUD);
+        printf("error: adc busy\n");
+        return;
+    }
+
+    scope_active = true;
+    scope_cancelled = false;
+    scope_baud = baud;
+    scope_rx_size = 0;
+    scope_rx_errors = 0;
+    if (!uart_task_start(PLATFORM_UART0, PLATFORM_UART1,
+                         (const uint8_t *)command->argv[1],
+                         strlen(command->argv[1]), print_scope_rx)) {
+        scope_cancelled = true;
+        printf("error: uart is busy\n");
+    }
+}
+
 static void cmd_profiling(const command_t *command) {
 #if PROFILING_ENABLED
     for (uint32_t id = 0; id < PROFILING_MAX_STOPWATCHES; ++id) {
@@ -413,6 +493,7 @@ const api_command_t api_commands[] = {
     { "text", "32 characters from UART1 to UART0", cmd_text },
     { "parity", "parity of UART0 and UART1: parity <rx> <tx>", cmd_parity },
     { "block", "64 bytes from UART1 to UART0: block irq|poll", cmd_block },
+    { "scope", "UART0 line on ADC: scope <baud> <text>", cmd_scope },
     { "profiling", "show stopwatch statistics", cmd_profiling },
     { "profiling_reset", "reset stopwatch statistics", cmd_profiling_reset },
 };
