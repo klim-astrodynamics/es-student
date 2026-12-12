@@ -10,12 +10,14 @@
 #include "button-task/button-task.h"
 #include "pi-task/pi-task.h"
 #include "edge-task/edge-task.h"
+#include "uart-task/uart-task.h"
 #include "firmware.h"
 #include "device/device.h"
 #include "profiling/profiling.h"
 #include "systime/systime.h"
 
 #define PI_DEFAULT_TERMS 1000000
+#define ECHO_MAX_LENGTH 32
 
 // Число без знака из десятичной записи. false — в записи не только цифры
 // или число не помещается в uint32_t.
@@ -168,6 +170,66 @@ static void cmd_edge(const command_t *command) {
     }
 }
 
+static void print_bytes(const uint8_t *data, size_t size) {
+    for (size_t i = 0; i < size; ++i) {
+        putchar(isprint((unsigned char)data[i]) ? data[i] : '.');
+    }
+}
+
+static void print_errors(uint32_t errors) {
+    printf("err:");
+    if (errors == 0) {
+        printf(" none\n");
+        return;
+    }
+    if (errors & PLATFORM_UART_FE) printf(" FE");
+    if (errors & PLATFORM_UART_PE) printf(" PE");
+    if (errors & PLATFORM_UART_BE) printf(" BE");
+    if (errors & PLATFORM_UART_OE) printf(" OE");
+    putchar('\n');
+}
+
+static void print_echo(const uint8_t *data, size_t size, uint32_t errors) {
+    printf("rx: ");
+    print_bytes(data, size);
+    putchar(' ');
+    print_errors(errors);
+}
+
+static void cmd_loop(const command_t *command) {
+    if (command->argc != 1) {
+        printf("error: usage loop internal|pins\n");
+        return;
+    }
+
+    if (strcmp(command->argv[0], "internal") == 0) {
+        platform_uart_loop_set(true);
+    } else if (strcmp(command->argv[0], "pins") == 0) {
+        platform_uart_loop_set(false);
+    } else {
+        printf("error: usage loop internal|pins\n");
+        return;
+    }
+    printf("loop: %s\n", command->argv[0]);
+}
+
+static void cmd_echo(const command_t *command) {
+    if (command->argc != 1) {
+        printf("error: usage echo <text>\n");
+        return;
+    }
+
+    size_t size = strlen(command->argv[0]);
+    if (size > ECHO_MAX_LENGTH) {
+        printf("error: text longer than 32\n");
+        return;
+    }
+    if (!uart_task_start(PLATFORM_UART0, PLATFORM_UART0,
+                         (const uint8_t *)command->argv[0], size, print_echo)) {
+        printf("error: uart is busy\n");
+    }
+}
+
 static void cmd_profiling(const command_t *command) {
 #if PROFILING_ENABLED
     for (uint32_t id = 0; id < PROFILING_MAX_STOPWATCHES; ++id) {
@@ -200,6 +262,8 @@ const api_command_t api_commands[] = {
     { "pi_start", "start pi calculation: pi_start [<terms>]", cmd_pi_start },
     { "pi", "pi calculation status or result", cmd_pi },
     { "edge", "rise and fall of the RC line: edge pp|od", cmd_edge },
+    { "loop", "UART0 loopback: loop internal|pins", cmd_loop },
+    { "echo", "text through UART0 and back: echo <text>", cmd_echo },
     { "profiling", "show stopwatch statistics", cmd_profiling },
     { "profiling_reset", "reset stopwatch statistics", cmd_profiling_reset },
 };
