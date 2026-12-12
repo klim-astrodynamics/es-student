@@ -73,7 +73,8 @@ static void cmd_spi_read(const command_t *command) {
     if ((command->argc != 2 && command->argc != 3) ||
         !read_cs(command->argv[0], &cs) ||
         !read_byte(command->argv[1], &control) ||
-        (command->argc == 3 && !read_byte(command->argv[2], &pause_us))) {
+        (command->argc == 3 && !read_byte(command->argv[2], &pause_us)) ||
+        (cs == 1 && command->argc != 3)) {
         puts("error: usage spi_read <cs> <command> [pause_us]");
         return;
     }
