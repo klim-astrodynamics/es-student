@@ -19,8 +19,11 @@
 #define PI_DEFAULT_TERMS 1000000
 #define ECHO_MAX_LENGTH 32
 #define UART_NOMINAL_BAUD 115200
+#define BLOCK_SIZE 64
 
 static const char text_line[] = "0123456789ABCDEFGHIJKLMNOPQRSTUV";
+static uint8_t block_data[BLOCK_SIZE];
+static bool block_irq_mode;
 
 // Число без знака из десятичной записи. false — в записи не только цифры
 // или число не помещается в uint32_t.
@@ -340,6 +343,37 @@ static void cmd_parity(const command_t *command) {
     printf("parity: uart0 %s, uart1 %s\n", command->argv[0], command->argv[1]);
 }
 
+static void print_block(const uint8_t *data, size_t size, uint32_t errors) {
+    platform_uart_rx_irq_set(false);
+    bool match = size > 0 && size <= BLOCK_SIZE &&
+                 memcmp(data, block_data, size) == 0;
+    printf("block %s: %u/64 %s, ", block_irq_mode ? "irq" : "poll",
+           (unsigned)size, match ? "match" : "mismatch");
+    print_errors(errors);
+}
+
+static void cmd_block(const command_t *command) {
+    if (command->argc != 1 ||
+        (strcmp(command->argv[0], "irq") != 0 &&
+         strcmp(command->argv[0], "poll") != 0)) {
+        printf("error: usage block irq|poll\n");
+        return;
+    }
+
+    bool use_irq = strcmp(command->argv[0], "irq") == 0;
+    for (size_t i = 0; i < BLOCK_SIZE; ++i) {
+        block_data[i] = (uint8_t)i;
+    }
+    platform_uart_rx_irq_set(use_irq);
+    if (!uart_task_start(PLATFORM_UART1, PLATFORM_UART0, block_data,
+                         BLOCK_SIZE, print_block)) {
+        platform_uart_rx_irq_set(false);
+        printf("error: uart is busy\n");
+        return;
+    }
+    block_irq_mode = use_irq;
+}
+
 static void cmd_profiling(const command_t *command) {
 #if PROFILING_ENABLED
     for (uint32_t id = 0; id < PROFILING_MAX_STOPWATCHES; ++id) {
@@ -378,6 +412,7 @@ const api_command_t api_commands[] = {
     { "baud_shift", "shift UART1 baud rate: baud_shift <percent>", cmd_baud_shift },
     { "text", "32 characters from UART1 to UART0", cmd_text },
     { "parity", "parity of UART0 and UART1: parity <rx> <tx>", cmd_parity },
+    { "block", "64 bytes from UART1 to UART0: block irq|poll", cmd_block },
     { "profiling", "show stopwatch statistics", cmd_profiling },
     { "profiling_reset", "reset stopwatch statistics", cmd_profiling_reset },
 };
