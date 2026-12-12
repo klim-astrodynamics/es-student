@@ -33,5 +33,6 @@
 [![4.1.3 Ведомое устройство на втором ядре](https://github.com/klimastrodynamics/es-student/actions/workflows/check-4-1-3.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-4-1-3.yml)
 [![4.1.4 Доступ к ведомому устройству по I²C](https://github.com/klimastrodynamics/es-student/actions/workflows/check-4-1-4.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-4-1-4.yml)
 [![4.1.5 Доступ к ведомому устройству по SPI](https://github.com/klimastrodynamics/es-student/actions/workflows/check-4-1-5.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-4-1-5.yml)
+[![4.2.1 Инициализация драйвера BME280](https://github.com/klimastrodynamics/es-student/actions/workflows/check-4-2-1.yml/badge.svg)](https://github.com/klimastrodynamics/es-student/actions/workflows/check-4-2-1.yml)
 
 Для рекордера я бы выбрал таймаут сторожевого таймера 8 мс. Он больше измеренной в курсе худшей итерации суперцикла около 1,5 мс и меньше 11,6 мс заполнения буфера потока. В опыте `check-3-2-6.py` используется таймаут 2000 мс, чтобы перезапуск было удобно наблюдать.
