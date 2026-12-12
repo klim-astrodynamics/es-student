@@ -6,6 +6,7 @@
 #include "hardware/irq.h"
 #include "hardware/clocks.h"
 #include "hardware/pwm.h"
+#include "hardware/watchdog.h"
 
 #define LED_PIN PICO_DEFAULT_LED_PIN
 #define BUTTON_PIN 15
@@ -18,6 +19,7 @@
 #define ADC_CLOCK_HZ 48000000.0f
 #define TONE_PIN 20
 #define TONE_COUNT_HZ 1000000
+#define WATCHDOG_MAX_MS 8388
 
 static repeating_timer_t blink_timer;
 static bool blink_running;
@@ -53,6 +55,8 @@ static volatile uint32_t stream_overruns;
 static uint32_t stream_samples;
 static uint32_t stream_next;
 static uint tone_slice;
+static bool watchdog_reset;
+static uint32_t watchdog_restarts;
 
 static bool on_blink(repeating_timer_t *timer) {
     blink_on = !blink_on;
@@ -96,6 +100,14 @@ static void on_stream_buffer(void) {
 }
 
 void platform_init(void) {
+    watchdog_reset = watchdog_enable_caused_reboot();
+    if (watchdog_reset) {
+        watchdog_hw->scratch[0]++;
+    } else {
+        watchdog_hw->scratch[0] = 0;
+    }
+    watchdog_restarts = watchdog_hw->scratch[0];
+
     stdio_init_all();
 
     gpio_init(LED_PIN);
@@ -380,4 +392,21 @@ bool platform_tone_set(uint32_t freq_hz) {
     pwm_set_wrap(tone_slice, period_us - 1);
     pwm_set_gpio_level(TONE_PIN, period_us / 2);
     return true;
+}
+
+bool platform_watchdog_enable(uint32_t timeout_ms) {
+    if (timeout_ms == 0 || timeout_ms > WATCHDOG_MAX_MS) {
+        return false;
+    }
+    watchdog_enable(timeout_ms, true);
+    return true;
+}
+
+void platform_watchdog_feed(void) {
+    watchdog_update();
+}
+
+bool platform_watchdog_caused_reset(uint32_t *restarts) {
+    *restarts = watchdog_restarts;
+    return watchdog_reset;
 }

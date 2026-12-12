@@ -77,6 +77,7 @@ int main(void) {
         telemetry_task_handle();
         profiling_stop(STOPWATCH_TELEMETRY);
 
+        platform_watchdog_feed();
         profiling_stop(STOPWATCH_LOOP);
     }
 }

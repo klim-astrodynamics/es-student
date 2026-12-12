@@ -369,12 +369,41 @@ static void cmd_generate_tone(const command_t *command) {
     }
 }
 
+static void cmd_wdt_enable(const command_t *command) {
+    uint32_t timeout_ms;
+    if (command->argc != 1 || !parse_u32(command->argv[0], &timeout_ms)) {
+        printf("error: usage wdt_enable <timeout_ms>\n");
+        return;
+    }
+    if (!platform_watchdog_enable(timeout_ms)) {
+        printf("error: timeout_ms must be 1..8388\n");
+        return;
+    }
+    printf("wdt: enabled, timeout %u ms\n", (unsigned)timeout_ms);
+}
+
+static void cmd_reset_reason(const command_t *command) {
+    uint32_t restarts;
+    bool watchdog = platform_watchdog_caused_reset(&restarts);
+    printf("reset: %s, restarts %u\n", watchdog ? "watchdog" : "other",
+           (unsigned)restarts);
+}
+
+static void cmd_hang(const command_t *command) {
+    printf("hang: superloop stopped\n");
+    while (1) {
+    }
+}
+
 const api_command_t api_commands[] = {
     { "info", "device passport", cmd_info },
     { "get_voltage", "voltage on GP26, ADC input 0", cmd_get_voltage },
     { "charge_on", "drive GP22 high", cmd_charge_on },
     { "charge_off", "drive GP22 low", cmd_charge_off },
     { "generate_tone", "PWM tone on GP20: generate_tone <Hz>", cmd_generate_tone },
+    { "wdt_enable", "enable watchdog: wdt_enable <timeout_ms>", cmd_wdt_enable },
+    { "reset_reason", "previous reset source and count", cmd_reset_reason },
+    { "hang", "stop superloop for watchdog test", cmd_hang },
     { "get_temp", "chip temperature, degrees Celsius", cmd_get_temp },
     { "cap_start", "capture ADC: cap_start <N> <period_us>", cmd_cap_start },
     { "cap_dump", "show capture timing and ADC samples", cmd_cap_dump },
