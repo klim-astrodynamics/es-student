@@ -3,11 +3,11 @@
 устройство: 2e8a:000a
 серийный номер: 5303284740E0551C
 порт: COM5
-начало: 2026-12-12T20:48:15
+начало: 2026-12-12T21:12:03
    0.000 --> 
    0.501 --> help
-   0.503 <-- help
-   0.503 <-- help             list of commands
+   0.502 <-- help
+   0.502 <-- help             list of commands
    0.503 <-- info             device passport
    0.503 <-- get_voltage      voltage on GP26, ADC input 0
    0.503 <-- charge_on        drive GP22 high
@@ -27,7 +27,7 @@
    0.504 <-- tm_start         start telemetry: tm_start [<period_ms>]
    0.504 <-- tm_stop          stop telemetry
    0.504 <-- uptime           time since reset
-   0.505 <-- led_enable       turn the LED on
+   0.504 <-- led_enable       turn the LED on
    0.505 <-- led_disable      turn the LED off
    0.505 <-- led_blink        blink the LED
    0.505 <-- led_period       set blink period: led_period <period_ms>
@@ -38,32 +38,32 @@
    0.564 <-- pi               pi calculation status or result
    0.564 <-- profiling        show stopwatch statistics
    0.564 <-- profiling_reset  reset stopwatch statistics
-   1.564 --> info
-   1.626 <-- info
-   1.626 <-- name: es-recorder
-   1.626 <-- version: 1.0.0
-   1.626 <-- project: 321-audio-recorder
-   1.626 <-- repo: https://github.com/klimastrodynamics/es-student
-   1.626 <-- board: pico
-   1.626 <-- serial: 5303284740E0551C
-   1.626 <-- chip: manufacturer 0x927, part 0x0002, revision 2
-   1.626 <-- pico-sdk: 2.3.0
-   2.569 --> mic_bias
-   2.633 <-- mic_bias
-   2.695 <-- mic: bias 0.760 V
-   3.070 --> mic_level
-   3.134 <-- mic_level
-   3.197 <-- mic: level 135.6 mV rms, peak 756.5 mV, 100 ms
-   3.575 --> mic_level 50
-   3.639 <-- mic_level 50
-   3.639 <-- mic: level 132.0 mV rms, peak 501.9 mV, 50 ms
-   4.080 --> mic_level 185
-   4.144 <-- mic_level 185
-   4.269 <-- mic: level 147.1 mV rms, peak 2285.7 mV, 185 ms
-   4.581 --> mic_level 0
-   4.643 <-- mic_level 0
-   4.643 <-- error: ms must be 1..185
-   5.141 --> mic_level 200
-   5.203 <-- mic_level 200
-   5.204 <-- error: ms must be 1..185
+   1.502 --> info
+   1.565 <-- info
+   1.565 <-- name: es-recorder
+   1.565 <-- version: 1.0.0
+   1.565 <-- project: 321-audio-recorder
+   1.565 <-- repo: https://github.com/klimastrodynamics/es-student
+   1.565 <-- board: pico
+   1.565 <-- serial: 5303284740E0551C
+   1.565 <-- chip: manufacturer 0x927, part 0x0002, revision 2
+   1.565 <-- pico-sdk: 2.3.0
+   2.510 --> mic_bias
+   2.572 <-- mic_bias
+   2.635 <-- mic: bias 1.252 V
+   3.013 --> mic_level
+   3.077 <-- mic_level
+   3.140 <-- mic: level 194.0 mV rms, peak 655.0 mV, 100 ms
+   3.520 --> mic_level 50
+   3.583 <-- mic_level 50
+   3.583 <-- mic: level 176.7 mV rms, peak 533.3 mV, 50 ms
+   4.022 --> mic_level 185
+   4.086 <-- mic_level 185
+   4.213 <-- mic: level 182.2 mV rms, peak 758.9 mV, 185 ms
+   4.526 --> mic_level 0
+   4.589 <-- mic_level 0
+   4.589 <-- error: ms must be 1..185
+   5.028 --> mic_level 200
+   5.090 <-- mic_level 200
+   5.090 <-- error: ms must be 1..185
 итог: отправлено кадров 9, принято строк 53
